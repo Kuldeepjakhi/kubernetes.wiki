@@ -1,60 +1,92 @@
-What is Kubernetes?
+## What is Kubernetes?
 
 Kubernetes, often abbreviated as K8s, is an open-source container orchestration platform developed by Google. It automates the deployment, scaling, and management of containerized applications, providing a robust framework for running distributed systems resiliently.
-Kubernetes vs. Docker
+
+## Kubernetes vs. Docker
 Kubernetes and Docker are the leading container orchestration tools that are often considered one above the other to run applications. But what makes them different?
-		Kubernetes architecture helps in container orchestration and can manage several containers across multiple machines.
-		Docker helps in develop and deploy software containers.
+Kubernetes architecture helps in container orchestration and can manage several containers across multiple machines.
+Docker helps in develop and deploy software containers.
 
-Architecture Overview
+## Architecture Overview
+![](https://www.eginnovations.com/documentation/Resources/Images/Kubernetes1/architecture1.png)
+
 Kubernetes follows a master-slave architecture, comprising a control plane (master) and one or more worker nodes. The control plane consists of several components:
-￼
-￼
 
-Kubernetes Master – Maintains the desired state for the cluster 
-Kubernetes Node – Runs the applications
+**Kubernetes Master** – Maintains the desired state for the cluster.
 
-● API Server: Exposes the Kubernetes API, which clients like kubectl interact with to manage the cluster.
-● Scheduler: Assigns pods to nodes based on resource availability and scheduling constraints.
-● Controller Manager: Watches for changes to cluster state and ensures that desired state is maintained.
-● etcd: Consistent and highly available key-value store used as Kubernetes’ backing store for all cluster data.
+**Kubernetes Node** – Runs the applications.
 
-On worker nodes, the following components are typically running.
-● Kubelet: Agent that runs on each node and communicates with the control plane. It manages the pod lifecycle and reports node status.
-● Kube Proxy: Handles network routing and load balancing for services running on the node.
-● Container Runtime: Software responsible for running containers, such as Docker or containerd.
-Features:
-	•	Kubernetes features grouped in six categories.
-	•	Service Discovery and Load Balancing: Kubernetes assigns each set of pods a single DNS name and an IP address. If traffic is high, K8s automatically balances the load across a service which may include multiple pods.
-	•	Automated Rollouts and Rollbacks: K8s can roll out new pods and swap them with existing pods. It can also change configurations without impacting end-users. Additionally, Kubernetes has an automated rollback feature. This rollback functionality can revert changes if not completed successfully.
-	•	Secret and Configuration Management: Configuration and secrets information can be securely stored and updated without rebuilding images. Stack configuration does not require the unveiling of secrets, which limits the risk of data compromise. 
-	•	Storage Orchestration: Different storage systems such as local storage, network storage, and public cloud providers can be mounted using K8s.
-	•	Automatic Bin Packing: Kubernetes algorithms seek to allocate containers based upon configured CPU and RAM requirements efficiently. This feature helps enterprises optimize resource utilization.
-	•	Self-Healing: Kubernetes performs health checks on pods and restarts containers that fail. If a pod fails, K8s does not allow connections to them until the health checks have passed.
+**API Server:** Exposes the Kubernetes API, which clients like kubectl interact with to manage the cluster.
 
-Key Concepts and Terminology
-1. Pods: Pods are the smallest deployable units in Kubernetes, encapsulating one or more containers that share networking and storage resources. They represent a logical application, such as a web server or a database.
-2. Nodes: Nodes are the worker machines in a Kubernetes cluster. They can be physical or virtual machines and are responsible for running pods and other system services. Each node typically runs a Kubernetes runtime, like Docker or containerd.
-3. Deployments: Deployments define the desired state of a set of pods and manage their lifecycle. They enable declarative updates to applications, handling rollout strategies, scaling, and rollback operations.
-4. Services: Services provide stable endpoints for accessing pods, abstracting away the complexities of pod IP addresses and network routing. They enable load balancing and service discovery within the cluster.
-5. ReplicaSets: ReplicaSets ensure that a specified number of pod replicas are running at any given time. They work in conjunction with deployments to maintain desired pod counts, automatically scaling up or down as needed.
+**Scheduler:** Assigns pods to nodes based on resource availability and scheduling constraints.
+
+**Controller Manager:** Watches for changes to cluster state and ensures that desired state is maintained.
+
+**etcd:** Consistent and highly available key-value store used as Kubernetes’ backing store for all cluster data.
 
 
+### On worker nodes, the following components are typically running.
+
+**Kubelet:** Agent that runs on each node and communicates with the control plane. It manages the pod lifecycle and reports node status.
+
+**Kube Proxy:** Handles network routing and load balancing for services running on the node.
+
+**Container Runtime:** Software responsible for running containers, such as Docker or containerd.
+
+## Features:
+•	Kubernetes features grouped in six categories.
+
+•	Service Discovery and Load Balancing: Kubernetes assigns each set of pods a single DNS name and an IP address. If traffic is high, K8s automatically balances the load across a service which may include multiple pods.
+
+•	Automated Rollouts and Rollbacks: K8s can roll out new pods and swap them with existing pods. It can also change configurations without impacting end-users. Additionally, Kubernetes has an automated rollback feature. This rollback functionality can revert changes if not completed successfully.
+
+•	Secret and Configuration Management: Configuration and secrets information can be securely stored and updated without rebuilding images. Stack configuration does not require the unveiling of secrets, which limits the risk of data compromise.
+ 
+•	Storage Orchestration: Different storage systems such as local storage, network storage, and public cloud providers can be mounted using K8s.
+
+•	Automatic Bin Packing: Kubernetes algorithms seek to allocate containers based upon configured CPU and RAM requirements efficiently. This feature helps enterprises optimize resource utilization.
+
+•	Self-Healing: Kubernetes performs health checks on pods and restarts containers that fail. If a pod fails, K8s does not allow connections to them until the health checks have passed.
 
 
- Inside Kubernetes components, the following actions occur when you deploy a Deployment object with the provided YAML configuration:
+##Key Concepts and Terminology
+
+1. **Pods**: Pods are the smallest deployable units in Kubernetes, encapsulating one or more containers that share networking and storage resources. They represent a logical application, such as a web server or a database.
+
+2. **Nodes**: Nodes are the worker machines in a Kubernetes cluster. They can be physical or virtual machines and are responsible for running pods and other system services. Each node typically runs a Kubernetes runtime, like Docker or containerd.
+
+3. **Deployments**: Deployments define the desired state of a set of pods and manage their lifecycle. They enable declarative updates to applications, handling rollout strategies, scaling, and rollback operations.
+
+4. **Services**: Services provide stable endpoints for accessing pods, abstracting away the complexities of pod IP addresses and network routing. They enable load balancing and service discovery within the cluster.
+
+5. **ReplicaSets**: ReplicaSets ensure that a specified number of pod replicas are running at any given time. They work in conjunction with deployments to maintain desired pod counts, automatically scaling up or down as needed.
+
+
+
+
+Inside Kubernetes components, the following actions occur when you deploy a Deployment object with the provided YAML configuration:
+
 1. The API Server receives the YAML configuration file defining the Deployment object and validates the configuration against the Kubernetes API schema. Stores the validated configuration in etcd, the cluster’s distributed key-value store.
+
 2. The controller Manager detects the creation of the Deployment object, and creates the deployment based on the specified template and desired replica count sending the deployment requirements to the scheduler.
+
 3. From now the controller manager monitors the state of the deployment and ensures it matches the desired state defined.
 4. Once the scheduler recieves the deployment is in charge of assigning the Pods to suitable worker nodes based on resource availability and other scheduling constraints.
+
 5. Kubelet (on worker nodes) receives instructions from the Scheduler to create Pods on the node,pulls the specified container image (in this case, Nginx) from the container registry and creates and manages the lifecycle of Pods based on the specifications defined in the Deployment’s pod template.
+
 6. The container runtime instantiates and runs the Nginx container inside the Pods. Once deployed is in charge of managing the container’s lifecycle, including starting, stopping, and monitoring its health.
 7. Each Pod gets its own unique cluster-wide IP address.
+
 8. The next step is creating a Service to allow pods/ingresses accesing this deployment.
+
 9. In case we want to access it from outside the cluster, a ingress object should be created.
 
-Kubernetes Cluster Setup using Kubeadm
+
+## **Kubernetes Cluster Setup using Kubeadm**
 Run Below command on Master and all Nodes machine.
+
+``` bash
 sudo swapoff -a
 sudo apt-get update && sudo apt-get install -y apt-transport-https curl
 sudo curl -s https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key add -
@@ -62,48 +94,61 @@ echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 sudo apt-get update && sudo apt-get install -y kubelet kubeadm kubectl docker.io
 
-Initializing and setting up the kubernetes cluster only on Master node
+```
+**Initializing and setting up the kubernetes cluster only on Master node**
+
+``` bash
 sudo kubeadm init --pod-network-cidr=172.16.0.0/16
 mkdir -p $HOME/.kube
 sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
-On All nodes(copy admin.conf content from master node)
+```
+
+**On All nodes(copy admin.conf content from master node)**
+
+``` bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
 echo $KUBECONFIG
-
 kubectl cluster-info
 
-Run Below Join command on Worker nodes
+```
+**Run Below Join command on Worker nodes**
 
-
+``` bash
 kubeadm join 192.168.56.129:6443 --token 2po4he.lt2qtullly1bsmbs  --discovery-token-ca-cert-hash sha256:038f3724feb33d42549ef3f72fd4effdf94b388e212d4e6b0014ca166493b2d6
 
+```
 
 Install Network add-on to enable the communication between the pods only on Master node
+
+``` bash
 wget https://raw.githubusercontent.com/coreos/flannel/master/Documentation/kube-flannel.yml
 
-Change Network CIDR in cube-flannel.yml file
-It should be Network": "172.16.0.0/16"
+```
 
+Change Network CIDR in cube-flannel.yml file. It should be Network": "172.16.0.0/16"
+
+``` bash
 kubectl apply -f kube-flannel.yml
 kubectl get pods --all-namespaces
 kubectl get nodes
 
 
-Worker Node 
 kubectl describe node <nodename>
 kubectl get nodes --show-labels
 kubectl label nodes kubenode1 memorytyp=high
- 
-Pod
+
+``` 
+
+## Pod
 A Pod is the smallest deployable unit that can be deployed and managed by Kubernetes. In other words, if you need to run a single container in Kubernetes, then you need to create a Pod for that container. At the same time, a Pod can contain more than one container, if these containers are relatively tightly coupled. In a pre-container world, they would have executed on the same server.
 A standard use case for a multi-container Pod with shared Volume is when one container writes to the shared directory (logs or other files), and the other container reads from the shared directory. Example:
 
 Note:
 You need to install a container runtime into each node in the cluster so that Pods can run there.
 
-Multi-Container Pods
+### Multi-Container Pods
 The primary purpose of a multi-container Pod is to support co-located, co-managed helper processes for a main program. There are some general patterns of using helper processes in Pods:
 Sidecar containers "help" the main container. For example, log or data change watchers, monitoring adapters, and so on. A log watcher, for example, can be built once by a different team and reused across different applications. Another example of a sidecar container is a file or data loader that generates data for the main container.
 
@@ -136,72 +181,67 @@ spec:
 
 ```
 
-                    ￼
-
+``` bash                   
 $ kubectl get pod mc1 --output=yaml               # Check both container specs.
 
 $ kubectl exec -it mc1 -c 1st -- /bin/bash        # connect first container
 
 $ kubectl exec -it mc1 -c 1st -- curl localhost   # connect 1st container URL
-
-
-
+```
 
 Container probes
 A probe is a diagnostic performed periodically by the kubelet on a container. To perform a diagnostic, the kubelet can invoke different actions:
-	•	ExecAction (performed with the help of the container runtime)
-	•	TCPSocketAction (checked directly by the kubelet)
-	•	HTTPGetAction (checked directly by the kubelet)
+•	ExecAction (performed with the help of the container runtime)
+•	TCPSocketAction (checked directly by the kubelet)
+•	HTTPGetAction (checked directly by the kubelet)
 
-Check mechanisms
+**Check mechanisms**
 There are four different ways to check a container using a probe. Each probe must define exactly one of these four mechanisms:
 exec
 Executes a specified command inside the container. The diagnostic is considered successful if the command exits with a status code of 0.
 
-grpc
+**grpc**
 Performs a remote procedure call using gRPC. The target should implement gRPC health checks. The diagnostic is considered successful if the status of the response is SERVING.
 
-httpGet
+**httpGet**
 Performs an HTTP GET request against the Pod's IP address on a specified port and path. The diagnostic is considered successful if the response has a status code greater than or equal to 200 and less than 400.
 
-tcpSocket
+**tcpSocket**
 Performs a TCP check against the Pod's IP address on a specified port. The diagnostic is considered successful if the port is open. If the remote system (the container) closes the connection immediately after it opens, this counts as healthy.
 
-Each probe has one of three results:
-Success
+### Each probe has one of three results:
+**Success**
 The container passed the diagnostic.
-Failure
+**Failure**
 The container failed the diagnostic.
-Unknown
+**Unknown**
 The diagnostic failed (no action should be taken, and the kubelet will make further checks).
 
-Types of probe
+### Types of probe
 The kubelet can optionally perform and react to three kinds of probes on running containers:
-livenessProbe
+**livenessProbe**
 	•	Purpose: Checks if a container is still running. If the probe fails, Kubernetes restarts the container.
 	•	Use when: You need to manage containers that should be restarted if they fail or become unresponsive.
 Indicates whether the container is running. If the liveness probe fails, the kubelet kills the container, and the container is subjected to its restart policy. If a container does not provide a liveness probe, the default state is Success.
 
 
-readinessProbe
+**readinessProbe**
 	•	Purpose: Determines if a container is ready to start accepting traffic. Kubernetes ensures traffic is not sent to the container until it passes the readiness probe.
 	•	Use when: Your application needs time to start up and you want to make sure it's fully ready before receiving traffic.
 Indicates whether the container is ready to respond to requests. If the readiness probe fails, the endpoints controller removes the Pod's IP address from the endpoints of all Services that match the Pod. The default state of readiness before the initial delay is Failure. If a container does not provide a readiness probe, the default state is Success.
 
-startupProbe
+**startupProbe**
 	•	Purpose: Checks if an application within a container has started. If the probe fails, Kubernetes will not apply liveness or readiness probes until it passes.
 	•	Use when: You have containers that take longer to start up and you want to prevent them from being killed by liveness probes before they are fully running.
 Indicates whether the application within the container is started. All other probes are disabled if a startup probe is provided, until it succeeds. If the startup probe fails, the kubelet kills the container, and the container is subjected to its restart policy. If a container does not provide a startup probe, the default state is Success.
 
-￼
 
-
-
-Kubernetes Probes Example:
+**Kubernetes Probes Example:**
 
 1. Liveness HTTP GET probe
 
-`apiVersion: v1
+``` yaml
+apiVersion: v1
 kind: Pod
 metadata:
   name: liveness-pod
@@ -215,12 +255,14 @@ spec:
         port: 3000
       initialDelaySeconds: 5
       periodSeconds: 5`
+```
 
+``` bash
+kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
-$ kubectl exec -it liveness-pod -- curl localhost:3000/api/health
+```
 
-
-2. Liveness TCP probe
+**2. Liveness TCP probe**
 
 
 
@@ -231,12 +273,12 @@ $ kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
 
 ￼
+``` bash
+kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
-$ kubectl exec -it liveness-pod -- curl localhost:3000/api/health
+```
 
-
-
-3. Liveness Command probe
+**3. Liveness Command probe**
 ￼
 
 
@@ -580,6 +622,5 @@ ClusterRoleBinding
 AuthN , AuthZ & Admission Control
 Pod/Container SecurityContext
 Pod Security Policy (PSP)
-
 
 

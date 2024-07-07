@@ -107,6 +107,7 @@ Multi-Container Pods
 The primary purpose of a multi-container Pod is to support co-located, co-managed helper processes for a main program. There are some general patterns of using helper processes in Pods:
 Sidecar containers "help" the main container. For example, log or data change watchers, monitoring adapters, and so on. A log watcher, for example, can be built once by a different team and reused across different applications. Another example of a sidecar container is a file or data loader that generates data for the main container.
 
+``` yaml
 apiVersion: v1
 kind: Pod
 metadata:
@@ -133,7 +134,7 @@ spec:
           sleep 1;
         done
 
-
+```
 
                     ￼
 
@@ -200,7 +201,20 @@ Kubernetes Probes Example:
 
 1. Liveness HTTP GET probe
 
-
+`apiVersion: v1
+kind: Pod
+metadata:
+  name: liveness-pod
+spec:
+  containers:
+  - name: liveness-container
+    image: grafana/grafana:10.3.7
+    livenessProbe:
+      httpGet:
+        path: /api/health
+        port: 3000
+      initialDelaySeconds: 5
+      periodSeconds: 5`
 
 
 $ kubectl exec -it liveness-pod -- curl localhost:3000/api/health

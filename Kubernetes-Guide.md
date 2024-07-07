@@ -34,7 +34,7 @@ Kubernetes follows a master-slave architecture, comprising a control plane (mast
 **Container Runtime:** Software responsible for running containers, such as Docker or containerd.
 
 ## Features:
-•	Kubernetes features grouped in six categories.
+Kubernetes features grouped in six categories.
 
 •	Service Discovery and Load Balancing: Kubernetes assigns each set of pods a single DNS name and an IP address. If traffic is high, K8s automatically balances the load across a service which may include multiple pods.
 
@@ -64,18 +64,20 @@ Kubernetes follows a master-slave architecture, comprising a control plane (mast
 
 
 
-Inside Kubernetes components, the following actions occur when you deploy a Deployment object with the provided YAML configuration:
+**Inside Kubernetes components, the following actions occur when you deploy a Deployment object with the provided YAML configuration:**
 
 1. The API Server receives the YAML configuration file defining the Deployment object and validates the configuration against the Kubernetes API schema. Stores the validated configuration in etcd, the cluster’s distributed key-value store.
 
 2. The controller Manager detects the creation of the Deployment object, and creates the deployment based on the specified template and desired replica count sending the deployment requirements to the scheduler.
 
 3. From now the controller manager monitors the state of the deployment and ensures it matches the desired state defined.
+
 4. Once the scheduler recieves the deployment is in charge of assigning the Pods to suitable worker nodes based on resource availability and other scheduling constraints.
 
 5. Kubelet (on worker nodes) receives instructions from the Scheduler to create Pods on the node,pulls the specified container image (in this case, Nginx) from the container registry and creates and manages the lifecycle of Pods based on the specifications defined in the Deployment’s pod template.
 
 6. The container runtime instantiates and runs the Nginx container inside the Pods. Once deployed is in charge of managing the container’s lifecycle, including starting, stopping, and monitoring its health.
+
 7. Each Pod gets its own unique cluster-wide IP address.
 
 8. The next step is creating a Service to allow pods/ingresses accesing this deployment.
@@ -87,10 +89,15 @@ Inside Kubernetes components, the following actions occur when you deploy a Depl
 Run Below command on Master and all Nodes machine.
 
 ``` bash
+
 sudo swapoff -a
+
 sudo apt-get update && sudo apt-get install -y apt-transport-https curl
+
 sudo curl -s https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key add -
+
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.28/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes.list
+
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 sudo apt-get update && sudo apt-get install -y kubelet kubeadm kubectl docker.io
 
@@ -99,8 +106,11 @@ sudo apt-get update && sudo apt-get install -y kubelet kubeadm kubectl docker.io
 
 ``` bash
 sudo kubeadm init --pod-network-cidr=172.16.0.0/16
+
 mkdir -p $HOME/.kube
+
 sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
 ```
@@ -109,7 +119,9 @@ sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
 ``` bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
+
 echo $KUBECONFIG
+
 kubectl cluster-info
 
 ```
@@ -133,8 +145,6 @@ Change Network CIDR in cube-flannel.yml file. It should be Network": "172.16.0.0
 kubectl apply -f kube-flannel.yml
 kubectl get pods --all-namespaces
 kubectl get nodes
-
-
 kubectl describe node <nodename>
 kubectl get nodes --show-labels
 kubectl label nodes kubenode1 memorytyp=high
@@ -145,7 +155,22 @@ kubectl label nodes kubenode1 memorytyp=high
 A Pod is the smallest deployable unit that can be deployed and managed by Kubernetes. In other words, if you need to run a single container in Kubernetes, then you need to create a Pod for that container. At the same time, a Pod can contain more than one container, if these containers are relatively tightly coupled. In a pre-container world, they would have executed on the same server.
 A standard use case for a multi-container Pod with shared Volume is when one container writes to the shared directory (logs or other files), and the other container reads from the shared directory. Example:
 
-Note:
+``` yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx
+spec:
+  restartPolicy: OnFailure
+  containers:
+  - name: nginx
+    image: nginx:1.14.2
+    ports:
+    - containerPort: 80
+
+```
+
+**Note**:
 You need to install a container runtime into each node in the cluster so that Pods can run there.
 
 ### Multi-Container Pods
@@ -180,6 +205,7 @@ spec:
         done
 
 ```
+![](https://linchpiner.github.io/images/k8s-mc-1.svg)
 
 ``` bash                   
 $ kubectl get pod mc1 --output=yaml               # Check both container specs.
@@ -264,15 +290,46 @@ kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
 **2. Liveness TCP probe**
 
+``` yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rabbitmq
+  labels:
+    app: rabbitmq
+spec:
+  containers:
+  - name: rabbitmq
+    image: arm64v8/rabbitmq:3-management
+    ports:
+    - containerPort: 15672
+    livenessProbe:
+      tcpSocket:
+        port: 15672
+      initialDelaySeconds: 15
+      periodSeconds: 20
+```
 
+Service file to access above container.
 
+``` yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: liveness-tcp-service
+  labels:
+    app: liveness-tcp-servicet
+spec:
+  ports:
+    - name: http
+      port: 8090
+      targetPort: 15672
+  selector:
+    app: rabbitmq
+  type: NodePort
+```
 
-
-
-
-
-
-￼
+Check liveness probe health api url￼
 ``` bash
 kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
@@ -280,56 +337,76 @@ kubectl exec -it liveness-pod -- curl localhost:3000/api/health
 
 **3. Liveness Command probe**
 ￼
+``` yaml
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pods-liveness-exec-pod
+spec:
+  containers:
+    - args:
+        - /bin/sh
+        - -c
+        - touch /tmp/healthy; sleep 30; rm -rf /tmp/healthy; sleep 600
+      image: busybox
+      livenessProbe:
+        exec:
+          command:
+            - cat
+            - /tmp/healthy
+        initialDelaySeconds: 5
+        periodSeconds: 5
+      name: pods-liveness-exec-container
+```
+
+### **Parameters:**
+**initialDelaySeconds**: Number of seconds after the container has started before liveness or readiness probes are initiated.
+**periodSeconds**: How often (in seconds) to perform the probe. Default is 10 seconds. Minimum value is 1.
+**timeoutSeconds**: Number of seconds after which the probe times out. Defaults to 1 second. Minimum value is 1.
+**successThreshold**: Minimum consecutive successes for the probe to be considered successful after having failed. Defaults to 1. Must be 1 for liveness. Minimum value is 1.
+**failureThreshold**: When a pod starts and the probe fails, Kubernetes will try failureThreshold times before giving up. Giving up in case of a liveness probe means restarting the pod. In case of a readiness probe the pod will be marked Unready. Defaults to 3. Minimum value is 1.
+
+**And HTTP probes have additional parameters that can be set on httpGet:**
+
+**host**: The host name to connect to, which defaults to the pod IP. You probably want to set “Host” in httpHeaders instead.
+**scheme**: The scheme to use for connecting to the host (HTTP or HTTPS). Defaults to HTTP.
+**path**: Path to access on the HTTP server.
+**httpHeaders**: Custom headers to set in the request. HTTP allows repeated headers.
+**port**: Name or number of the port to access on the container. Number must be in the range 1 to 65535.
 
 
-
-￼
-
-
-
-	•	initialDelaySeconds: Number of seconds after the container has started before liveness or readiness probes are initiated.
-	•	periodSeconds: How often (in seconds) to perform the probe. Default is 10 seconds. Minimum value is 1.
-	•	timeoutSeconds: Number of seconds after which the probe times out. Defaults to 1 second. Minimum value is 1.
-	•	successThreshold: Minimum consecutive successes for the probe to be considered successful after having failed. Defaults to 1. Must be 1 for liveness. Minimum value is 1.
-	•	failureThreshold: When a pod starts and the probe fails, Kubernetes will try failureThreshold times before giving up. Giving up in case of a liveness probe means restarting the pod. In case of a readiness probe the pod will be marked Unready. Defaults to 3. Minimum value is 1.
-
-And HTTP probes have additional parameters that can be set on httpGet:
-	•	host: The host name to connect to, which defaults to the pod IP. You probably want to set “Host” in httpHeaders instead.
-	•	scheme: The scheme to use for connecting to the host (HTTP or HTTPS). Defaults to HTTP.
-	•	path: Path to access on the HTTP server.
-	•	httpHeaders: Custom headers to set in the request. HTTP allows repeated headers.
-	•	port: Name or number of the port to access on the container. Number must be in the range 1 to 65535.
-
-
-Pod Lifecycle
+### Pod Lifecycle
 Pods follow a defined lifecycle, starting in the Pending phase, moving through Running if at least one of its primary containers starts OK, and then through either the Succeeded or Failed phases depending on whether any container in the Pod terminated in failure.
 
-Pod phase
+**Pod phase**
 A Pod's status field is a PodStatus object, which has a phase field.
 The phase of a Pod is a simple, high-level summary of where the Pod is in its lifecycle. The phase is not intended to be a comprehensive rollup of observations of container or Pod state, nor is it intended to be a comprehensive state machine.
-Value
-Description
-Pending
-The Pod has been accepted by the Kubernetes cluster, but one or more of the containers has not been set up and made ready to run. This includes time a Pod spends waiting to be scheduled as well as the time spent downloading container images over the network.
-Running
-The Pod has been bound to a node, and all of the containers have been created. At least one container is still running, or is in the process of starting or restarting.
-Succeeded
-All containers in the Pod have terminated in success, and will not be restarted.
-Failed
-All containers in the Pod have terminated, and at least one container has terminated in failure. That is, the container either exited with non-zero status or was terminated by the system, and is not set for automatic restarting.
-Unknown
-For some reason the state of the Pod could not be obtained. This phase typically occurs due to an error in communicating with the node where the Pod should be running.
 
-Container states
+Value | Description
+-- | --
+Pending | The Pod has been accepted by the Kubernetes cluster, but one or more of the containers has not been set up and made ready to run. This includes time a Pod spends waiting to be scheduled as well as the time spent downloading container images over the network.
+Running | The Pod has been bound to a node, and all of the containers have been created. At least one container is still running, or is in the process of starting or restarting.
+Succeeded | All containers in the Pod have terminated in success, and will not be restarted.
+Failed | All containers in the Pod have terminated, and at least one container has terminated in failure. That is, the container either exited with non-zero status or was terminated by the system, and is not set for automatic restarting.
+Unknown | For some reason the state of the Pod could not be obtained. This phase typically occurs due to an error in communicating with the node where the Pod should be running.
+
+
+
+
+**Container states**
 As well as the phase of the Pod overall, Kubernetes tracks the state of each container inside a Pod. You can use container lifecycle hooks to trigger events to run at certain points in a container's lifecycle.
 Once the scheduler assigns a Pod to a Node, the kubelet starts creating containers for that Pod using a container runtime. There are three possible container states: Waiting, Running, and Terminated.
 
-Container restart policy
+**Container restart policy**
 The spec of a Pod has a restartPolicy field with possible values Always, OnFailure, and Never. The default value is Always.
 The restartPolicy for a Pod applies to app containers in the Pod and to regular init containers. Sidecar containers ignore the Pod-level restartPolicy field: in Kubernetes, a sidecar is defined as an entry inside initContainers that has its container-level restartPolicy set to Always. For init containers that exit with an error, the kubelet restarts the init container if the Pod level restartPolicy is either OnFailure or Always:
-	•	Always: Automatically restarts the container after any termination.
-	•	OnFailure: Only restarts the container if it exits with an error (non-zero exit status).
-	•	Never: Does not automatically restart the terminated container.
+
+**Always**: Automatically restarts the container after any termination.
+
+**OnFailure**: Only restarts the container if it exits with an error (non-zero exit status).
+
+**Never**: Does not automatically restart the terminated container.
 
 Setting the restart policy to Always doesn’t mean Kubernetes will keep trying to restart a failed Pod perpetually. Instead, it uses an exponential back-off delay that starts at 10 seconds and goes up to five minutes. In other words, let’s say you have a Pod with a critical error that prevents it from completing its startup process. Kubernetes will try to start it, see that it failed, wait 10 seconds, then restart it. The next time it fails, Kubernetes will wait 20 seconds, then 40 seconds, then 1 minute 20 seconds, etc, all the way up to five minutes. After this point, if the container still fails to start, Kubernetes will no longer try to start it. But if Kubernetes does manage to get the container running, this timer will reset after 10 minutes of continuous runtime.
 
@@ -339,14 +416,14 @@ Setting the restart policy to Always doesn’t mean Kubernetes will keep tryin
 
 
 
- 														DEPLOYMENTS
+## DEPLOYMENTS
 A Deployment is a Kubernetes object that manages a set of identical pods, ensuring that a specified number of replicas of the pod are running at any given time. It provides a declarative approach to managing Kubernetes objects, allowing for automated rollouts and rollbacks of containerized applications.
 Moreover, a Deployment manages the deployment of a new version of an application. It also helps us roll back to a previous version by creating a replica set and updating it with the new configuration. A ReplicaSet ensures that the specified number of replicas of the pods are always running. Hence, if any pod fails, it creates a new one to maintain the desired state.
 Replicaset -
 A ReplicaSet is a Kubernetes object that ensures that a specified number of replicas of a pod are running at any given time. It manages the lifecycle of pods and provides a way to scale and maintain the desired state of the application.
 The ReplicaSet is also responsible for creating and managing pods based on a template specification. It creates new replicas of a pod when necessary and removes old ones when they’re no longer needed. It also provides a mechanism for rolling updates and rollbacks of the application by creating new replicas with updated configurations and terminating the old ones.
 
-Deployment Vs Replicaset
+### Deployment Vs Replicaset
 Deployments
 ReplicaSet
 High-level abstractions that manage replica sets.
@@ -372,32 +449,52 @@ Deployment File Example:
 
 Explanation:
 
-	•	apiVersion: Specifies the Kubernetes API version. In this case, it’s using the “apps/v1” API version, which is appropriate for Deployments.
-	•	kind: Specifies the type of Kubernetes resource. Here, it’s “Deployment,” indicating that this configuration file is defining a Deployment.
-	•	spec: This section defines the desired state of the Deployment.
-	•	replicas: 3: Specifies that you want to run three replicas of your application.
-	•	selector: Describes the selector to match pods managed by this Deployment.
-	•	matchLabels: Specifies the labels that the Replica Set created by the Deployment should use to select the pods it manages. In this case, pods with the label app: example are selected.
-	•	template: Defines the pod template used for creating new pods.
-	•	metadata: Contains the labels to apply to the pods created from this template. In this case, the pods will have the label app: example.
-	•	spec: Describes the specification of the pods.
-	•	containers: This section specifies the containers to run in the pod.
-	•	name: example-container: Assigns a name to the container.
-	•	image: example-image: Specifies the Docker image to use for this container.
-	•	ports: Defines the ports to open in the container.
-	•	containerPort: 8080: Indicates that the container will listen on port 80.
-	•	resources: This section is used to define resource requests and limits for the container.
-	•	limits: Specifies the maximum amount of CPU and memory that the container is allowed to use. In this example, the container is limited to a maximum of 256 MiB of memory and 200 milliCPU (0.2 CPU cores).
-	•	requests: Specifies the initial amount of CPU and memory that the container requests when it starts. In this example, the container requests 128 MiB of memory and 100 milliCPU (0.1 CPU cores) initially.
-	•	livenessProbe: The liveness probe checks whether the container is still alive. It uses an HTTP GET request to the / path on port 80 of the container. If the probe fails, K8s will restart the container.
-	•	readinessProbe: The readiness probe checks whether the container is ready to serve traffic. It also uses an HTTP GET request to the / path on port 80 of the container. If the probe fails, the container is marked as not ready, and K8s won’t send traffic to it.
-	•	nodeAffinity is used to ensure that the Pods are scheduled only on nodes with a specific label. Pods will be required to be scheduled on nodes with the label node-type: nginx-node.
-	•	podAntiAffinity is used to ensure that no two NGINX Pods with the label app: nginx are scheduled on the same node. The topologyKey specifies that the scheduling is based on the hostname of the nodes.
+**apiVersion**: Specifies the Kubernetes API version. In this case, it’s using the “apps/v1” API version, which is appropriate for Deployments.
+
+**kind**: Specifies the type of Kubernetes resource. Here, it’s “Deployment,” indicating that this configuration file is defining a Deployment.
+
+**spec**: This section defines the desired state of the Deployment.
+
+**replicas**: 3: Specifies that you want to run three replicas of your application.
+
+**selector**: Describes the selector to match pods managed by this Deployment.
+
+**matchLabels**: Specifies the labels that the Replica Set created by the Deployment should use to select the pods it manages. In this case, pods with the label app: example are selected.
+
+**template**: Defines the pod template used for creating new pods.
+
+**metadata**: Contains the labels to apply to the pods created from this template. In this case, the pods will have the label app: example.
+
+**spec**: Describes the specification of the pods.
+
+**containers**: This section specifies the containers to run in the pod.
+
+**name**: example-container: Assigns a name to the container.
+
+**image**: example-image: Specifies the Docker image to use for this container.
+
+**ports**: Defines the ports to open in the container.
+
+**containerPort**: 8080: Indicates that the container will listen on port 80.
+
+**resources**: This section is used to define resource requests and limits for the container.
+
+**limits**: Specifies the maximum amount of CPU and memory that the container is allowed to use. In this example, the container is limited to a maximum of 256 MiB of memory and 200 milliCPU (0.2 CPU cores).
+
+**requests**: Specifies the initial amount of CPU and memory that the container requests when it starts. In this example, the container requests 128 MiB of memory and 100 milliCPU (0.1 CPU cores) initially.
+
+**livenessProbe**: The liveness probe checks whether the container is still alive. It uses an HTTP GET request to the / path on port 80 of the container. If the probe fails, K8s will restart the container.
+
+**readinessProbe**: The readiness probe checks whether the container is ready to serve traffic. It also uses an HTTP GET request to the / path on port 80 of the container. If the probe fails, the container is marked as not ready, and K8s won’t send traffic to it.
+
+**nodeAffinity** is used to ensure that the Pods are scheduled only on nodes with a specific label. Pods will be required to be scheduled on nodes with the label node-type: nginx-node.
+
+**podAntiAffinity** is used to ensure that no two NGINX Pods with the label app: nginx are scheduled on the same node. The topologyKey specifies that the scheduling is based on the hostname of the nodes.
 
 
 
 
-apiVersion
+**apiVersion**
 ￼
 •  This refers to the version of Kubernetes.
 •	API version consists of two things group name and Version.
@@ -407,7 +504,7 @@ apiVersion
 •	You can check out the below command for the list of versions.
 $ kubectl api-versions
 
-Kind
+**Kind**
 ￼
 
 •	This is the type of Kubernetes object. In this case (the example above), we’re creating a deployment.
@@ -415,7 +512,7 @@ Kind
 •	You can check out the below command for the list of kinds.
 $ kubectl api-resources | awk '{print $5}'
 
-Metadata:
+**Metadata**:
 ￼
 	•	The metadata houses information that describes the object briefly.
 	•	The information in the metadata usually contains the name you want to give the object (deployment in our case), the labels, and the annotation.
@@ -423,7 +520,7 @@ Metadata:
 	•	You can check out the official Kubernetes documentation for the metadata field.
 
 
-Spec:
+**Spec**:
 ￼
 
 In the spec section,
@@ -443,23 +540,112 @@ ReplicaSet Vs Deployment YAML file
 	•	Deployment is responsible for two things, One is scaling and another is application deployment.
 
 
-Deployment Strategies -
+## Deployment Strategies -
 
-1. Recreate Deployment Strategy
+### 1. Recreate Deployment Strategy
 
 In recreate deployment, we fully scale down the existing application version before we scale up the new application version. In the below diagram, Version 1 represents the current application version, and Version 2 represents the new application version. When updating the current application version, we first scale down the existing replicas of Version 1 to zero and then concurrently deploy replicas with the new version.
 
-￼
+**recreate-deploy.yaml**
 
+``` yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27
+        ports:
+        - containerPort: 80
+        readinessProbe: # Incorporating probes.
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          failureThreshold: 2
+        # NOTE: The default Nginx container does not include a "/health" endpoint.
+        # Adjust the path below to point to a valid health check endpoint in your application.
+        livenessProbe:
+          httpGet:
+            path: / # Default path; adjust as necessary for your application's health check.
+            port: 80
+          initialDelaySeconds: 15
+          failureThreshold: 2
+          periodSeconds: 45
+```
+￼
+``` bash
 $ kubectl apply -f recreate-deploy.yaml
 
 $ kubectl rollout status deployment/nginx-deployment
 
-2. RollingUpdate Deployment Strategy :
+```
+
+### 2. RollingUpdate Deployment Strategy :
 
 The rolling deployment is the default deployment strategy in Kubernetes. It replaces pods, one by one, of the previous version of our application with pods of the new version without any cluster downtime. A rolling deployment slowly replaces instances of the previous version of an application with instances of the new version of the application.
 
-￼
+**rolling-update-deploy.yaml**
+``` yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 2
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.25
+        ports:
+        - containerPort: 80
+        readinessProbe: # Incorporating probes.
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          failureThreshold: 2
+        # NOTE: The default Nginx container does not include a "/health" endpoint.
+        # Adjust the path below to point to a valid health check endpoint in your application.
+        livenessProbe:
+          httpGet:
+            path: / # Default path; adjust as necessary for your application's health check.
+            port: 80
+          initialDelaySeconds: 15
+          failureThreshold: 2
+          periodSeconds: 45
+```
 
 	•	Kubernetes uses two deployment strategies called Recreate and RollingUpdate to recreate pods.
 	•	We can define those strategies in .spec.strategy.type field.
@@ -476,7 +662,7 @@ let’s assume that we already have four instances of pods running with Nginx.
 	•	After that, it will create two more pods with nginx1.9 and once both pods are running, it will delete old Nginx pods ie Nginx-1.8
 In the end, you will have four pods instances running with nginx1.9
 
-
+``` bash
 $ kubectl apply -f rolling-update-deploy.yaml
 
 $ kubectl rollout status deployment/nginx-deployment
@@ -492,12 +678,14 @@ $ kubectl get rs
 $ kubectl describe rs nginx-deployment-XXXXX
 
 $ kubectl describe deploy nginx-deployment
-
+```
 
 If you update a Deployment while an existing rollout is in progress, the Deployment creates a new ReplicaSet as per the update and start scaling that up, and rolls over the ReplicaSet that it was scaling up previously -- it will add it to its list of old ReplicaSets and start scaling it down.
 For example, suppose you create a Deployment to create 5 replicas of nginx:1.14.2, but then update the Deployment to create 5 replicas of nginx:1.16.1, when only 3 replicas of nginx:1.14.2 had been created. In that case, the Deployment immediately starts killing the 3 nginx:1.14.2 Pods that it had created, and starts creating nginx:1.16.1 Pods. It does not wait for the 5 replicas of nginx:1.14.2 to be created before changing course.
 
-Rolling Back a Deployment
+### 2. Rolling Back a Deployment
+
+``` bash
 $ kubectl rollout history deployment/nginx-deployment                 # check the revisions of this Deployment
 
 $ kubectl rollout history deployment/nginx-deployment --revision=5    #To see the details of each revision
@@ -506,10 +694,9 @@ $ kubectl rollout undo deployment/nginx-deployment                    # Rollback
 
 $ kubectl rollout undo deployment/nginx-deployment --to-revision=5    #  Rollback to a specific revision by specifying it with --to-revision 
 
+```
 
-
-
-3. Blue-Green Deployment Strategy:
+### 3. Blue-Green Deployment Strategy:
 
 The Blue-Green Kubernetes deployment strategy is a technique for releasing new versions of an application to minimise downtime and risk. It involves running two identical environments, one serving as the active production environment (blue) and the other as a new release candidate (green). The new release candidate is thoroughly tested before being switched with the production environment, allowing for a smooth transition without any downtime or errors.
 
@@ -518,21 +705,80 @@ This technique can eliminate downtime as we faced in the recreate deployment str
 blue.yaml
 ￼
 
-green.yaml
-￼
+**blue.yaml**
+￼``` yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blue-deployment
+spec:
+  selector:
+    matchLabels:
+      app: blue-deployment
+      version: grafana-v1
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: blue-deployment
+        version: grafana-v1
+    spec:
+      containers:
+        - name: blue-deployment
+          image: grafana/grafana:10.2.8
+```
+
+**green.yaml**
+￼``` yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-deployment
+spec:
+  selector:
+    matchLabels:
+      app: green-deployment
+      version: grafana-v2
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: green-deployment
+        version: grafana-v2
+    spec:
+      containers:
+        - name: green-deployment
+          image: grafana/grafana:10.3.7
+```
+
+**blue-green-service.yaml**
+
+￼``` yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: blue-green-service
+  labels:
+    app: blue-green-deployment
+    version: grafana-v1
+spec:
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 3000
+  selector:
+    app: blue-deployment
+    version: grafana-v1
+  type: NodePort
+```
 
 
-blue-green-service.yaml
-
-￼
 
 
 
 
-
-
-Ingress Controller Create:
-
+### Ingress Controller Create:
+``` bash
 kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.10.1/deploy/static/provider/cloud/deploy.yaml
 kubectl get pods --namespace=ingress-nginx
 kubectl get pods --namespace=ingress-nginx
@@ -541,86 +787,7 @@ kubectl create deployment demo --image=httpd --port=80
 kubectl expose deployment demo
 kubectl create ingress demo-localhost --class=nginx \\n  --rule="demo.localdev.me/*=demo:80"
 kubectl port-forward --namespace=ingress-nginx service/ingress-nginx-controller 8080:80
+```
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Workloads
-Node 
-Cluster
-Pod 
-Namespace   
-Scheduling
-Scheduler
-Taints and Tolerations
-Pod/Node Affinity & Anti-affinity
-Resource Bin Packing 
-Pod Disruption Budget
-Pod Priority and Preemption
-
-Pod Controllers
-Deployment 
-StatefulSet
-DaemonSet 
-HorizontalPodAutoscaler 
-PodDisruptionBudget 
-Job 
-CronJob 
-Pod Lifecycle & Healthcheck & RestartPolicy
-Pod Init-Container
-
-Configuration
-ConfigMaps
-Secrets
-
-Storage
-Volumes
-Persistent Volumes
-Storage Classes
-
-Services / Networking
-Ingress 
-Ingress Controllers
-Service 
-Network Policy 
-Load balancing
-EndpointSlices
- Iptables
-The principle of DNS service, and the CoreDNS scheme
-
-Security – RBAC 
-ServiceAccount 
-Role 
-ClusterRole 
-RoleBinding 
-ClusterRoleBinding
-AuthN , AuthZ & Admission Control
-Pod/Container SecurityContext
-Pod Security Policy (PSP)
 
 
